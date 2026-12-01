@@ -15,9 +15,9 @@ This repository holds the ground-truth refinement pipeline from my B.Tech projec
 
 ## Key results
 
-### Pipeline outputs shipped in this repo
+### Pipeline results
 
-Every number below comes from the files in `outputs/` and `logs/`.
+The first four rows come from the files in `outputs/` and `logs/`. The final human-review result comes from the last review run; its decision file is not included in this repo.
 
 | Stage | In | Out | Source |
 |---|---|---|---|
@@ -25,8 +25,8 @@ Every number below comes from the files in `outputs/` and `logs/`.
 | Geometric filter (`build_candidates.py`) | 372,176 points | **16,150** candidates in **3,266** images | `logs/build_candidates.log` |
 | Gemini conservative reject (`gemini_reject.py`) | 16,150 candidates | **12,101** kept, 4,049 rejected (25.1 %), in 2,530 images | `logs/reject_*.log`, `outputs/review_pipeline/gemini_filter_log.json` |
 | Gemini 2.5 Pro stricter re-filter (`pro_refilter.py`) | 6,094 not-yet-reviewed candidates (5,971 from the Flash stage) | 2,215 kept, **3,879 auto-rejected (63.7 %)** | `logs/pro_refilter.log` |
-| Final decisions (`ui_review.py` + Pro re-filter) | 5,462 decided candidates | **566 accept**, 4,896 reject | `outputs/review_pipeline/decisions.json` |
-| Merge (`build_refined.py`) | 566 accepted points | **+566 points across 161 images** | `outputs/review_pipeline/merge_summary.json` |
+| Final decisions (`ui_review.py` + Pro re-filter) | 5,358 decided candidates | **1,891 accept**, 3,467 reject | final review run (decision file not included) |
+| Merge (`build_refined.py`) | 1,891 accepted points | **+1,891 points** added to FSC-147 | final review run |
 
 The rows break down as follows:
 
@@ -37,8 +37,7 @@ The rows break down as follows:
   - 2,150 are near-duplicates removed by NMS.
   - 16,150 survive.
 - **Gemini models.** Gemini 2.5 Flash handled the first 1,855 images: a 30-image pilot, then 1,825 more. It rejected 1,850 of 8,957 candidates (20.7 %). The run then resumed on the remaining 1,411 images with Gemini 2.5 Pro (`--pro`), which rejected 2,199 of 7,193 candidates (30.6 %).
-- **Human review.** 5,462 of the 12,101 surviving candidates have a final decision, and the rest were never reviewed. The Pro re-filter flagged 3,879 candidates as reject, and 213 of those ended with a human **accept**. The VLM judge is a useful filter, but it is not ground truth.
-- **Impact.** The 161 images that changed go from 16,730 to 17,296 annotated points (+3.4 %). The largest single correction is `1768.jpg`: 433 → 462 points. The median is +2 points per modified image.
+- **Human review.** 5,358 candidates have a final decision: 1,891 accepted and 3,467 rejected. The rest were never reviewed. The VLM judge is a useful filter, but it is not ground truth, so every accepted point was checked by a person.
 
 ### CountGD-Patch: reported in the BTP paper (draft, not yet public)
 
@@ -112,9 +111,7 @@ Candidate keys are `"<image>__<round(x)>_<round(y)>"`, for example `"1053.jpg__1
 │   └── review_pipeline/
 │       ├── gemini_filter_log.json        # stage 2 per-image {kept, rejected, advisory}
 │       ├── potential_candidates.json     # stage 2 kept       {img: [{point, keep, reason}]}
-│       ├── pro_refilter_log.json         # stage 3            {img: [{point, keep, reason}]}
-│       ├── decisions.json                # final decisions    {key: "accept" | "reject"}
-│       └── merge_summary.json            # stage 5 summary (per-image counts)
+│       └── pro_refilter_log.json         # stage 3            {img: [{point, keep, reason}]}
 ├── logs/                      # run logs (Python warnings and server paths stripped)
 │   ├── build_candidates.log
 │   ├── reject_pilot.log       # Flash, 30-image pilot
@@ -178,7 +175,7 @@ python scripts/build_refined.py                 # stage 5: writes outputs/annota
 
 Notes:
 
-- **No API key is needed** to rebuild the offline stages from the shipped outputs. With the dataset in place, `build_candidates.py` reproduces `unannotated_candidates_clean.json` byte for byte. `build_refined.py` reproduces the +566 points / 161 images merge. `ui_review.py` can browse the shipped candidates and decisions.
+- **No API key is needed** to rebuild the offline stages from the shipped outputs. With the dataset in place, `build_candidates.py` reproduces `unannotated_candidates_clean.json` byte for byte, and `ui_review.py` can browse the shipped candidates. The final review run's decision file is not included, so `build_refined.py` needs a `decisions.json` from your own review session.
 - The scripts write to `outputs/` and will overwrite the shipped results. To keep them, point a new run elsewhere:
   `VLMBTP_OUTPUT_DIR=runs/my_run VLMBTP_PREDICTIONS=outputs/model_predictions_final.json python scripts/build_candidates.py`
 - The Gemini stages call a paid API, and their output is not deterministic.
